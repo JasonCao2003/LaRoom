@@ -13,71 +13,87 @@
 | 组件 | 说明 |
 | --- | --- |
 | 运行与构建 | Java 21、Maven 3.9+、JUnit 5 |
-| 原生传输层 | JNI + CMake 3.20+ + C/C++ 构建工具 + `sky-enet@0.1.5`（生成 `liblaroom_skyenet.so`） |
-| 容器化部署 | Docker（多阶段构建，内置编译 JNI，运行镜像基于 `eclipse-temurin:21-jre-noble`，无 Node.js 依赖） |
+| 原生传输层 | JNI + CMake 3.20+ + C/C++ 编译工具链 + `sky-enet@0.1.5`（编译生成 `liblaroom_skyenet.so`） |
 | 默认端口 | UDP `25565`（`ROOM_PORT`，实时游戏流量）、HTTP `8081`（`ROOM_READY_PORT`，`/readyz` 就绪探针） |
 
-## 使用指南
+## 使用指南（Linux 本机部署）
 
 `LaRoom` 需与主业务服务端 [LaServer](https://github.com/JasonCao2003/LaServer) 配合使用：由 `LaServer` 的 `data/config/room_config.json` 下发 `LaRoom` 所在主机的局域网/公网 IP（`ip_host`）与 UDP 端口（`realtime_port`，默认 `25565`）。
 
-### 1. Docker 部署（推荐，纯 Java 无 Node.js）
+### 1. 创建编译与运行环境（Ubuntu / Fedora）
 
-多阶段 [Dockerfile](Dockerfile) 会在构建阶段自动拉取并校验 `sky-enet@0.1.5` C 源码（SHA-512），编译 `liblaroom_skyenet.so` 与 `laroom.jar`，最终运行镜像以非 root 用户 `10001:10001` 运行：
-
-```bash
-docker build -t laroom:0.1.0 .
-docker run -d --name laroom -p 25565:25565/udp laroom:0.1.0
-```
-
-容器内 `ROOM_READY_PORT`（默认 `8081`）在回环地址提供 `/readyz` 就绪探针：UDP 绑定并进入房间循环前返回 `503`，就绪后返回 `204`。
-
-若需与 `LaServer` 一并启停，可直接使用工作区统一脚本：
+#### Ubuntu / Debian
 
 ```bash
-../scripts/start-docker.sh start    # 一键启动 MySQL、LaServer、Nginx 与 LaRoom
+sudo apt update
+sudo apt install -y openjdk-21-jdk maven cmake build-essential curl
 ```
 
-### 2. 本机构建与运行
+#### Fedora
 
-1. **编译 Java 与运行测试**：
+```bash
+sudo dnf install -y java-21-openjdk-devel maven cmake gcc gcc-c++ make curl
+```
 
-   ```bash
-   mvn verify
-   ```
+### 2. 编译打包
 
-2. **构建 SkyENet JNI 共享库**（需提前准备 `sky-enet@0.1.5` 源码目录，例如 `../LaServer_PY/services/room-service/node_modules/sky-enet`）：
-
-   ```bash
-   sky_enet_module="$(realpath ../LaServer_PY/services/room-service/node_modules/sky-enet)"
-   cmake -S src/main/native -B target/native -DCMAKE_BUILD_TYPE=Release -DSKY_ENET_MODULE="$sky_enet_module"
-   cmake --build target/native
-   ```
-
-   如需运行 JNI 互通测试：
+1. **编译打包 Java 模块与运行单元测试**：
 
    ```bash
-   mvn -Dtest=SkyEnetInteropIT "-Dlaroom.skyEnetModule=$sky_enet_module" \
-       "-DargLine=-Xcheck:jni -Djava.library.path='$PWD/target/native'" verify
+   mvn -B -ntp verify
    ```
 
-3. **启动房间服务**：
+   打包产物输出至 `target/laroom-0.1.0-SNAPSHOT.jar`。
+
+2. **拉取 `sky-enet@0.1.5` 原生源码并编译 JNI 共享库**：
 
    ```bash
-   ROOM_HOST=0.0.0.0 ROOM_PORT=25565 \
-     java --enable-native-access=ALL-UNNAMED "-Djava.library.path=$PWD/target/native" \
-     -jar target/laroom-0.1.0-SNAPSHOT.jar
+   curl --fail --silent --show-error --location --retry 3 \
+     https://registry.npmjs.org/sky-enet/-/sky-enet-0.1.5.tgz -o /tmp/sky-enet.tgz
+   echo '849129614d2681b48a954b17448583271639ee75c93905a73753b85789719f1b65856c2a250979d5fd932087c63c5cdf2a0c5a145fe1a76217a88c9a4af81bdf  /tmp/sky-enet.tgz' | sha512sum --check
+
+   mkdir -p target/sky-enet
+   tar -xzf /tmp/sky-enet.tgz -C target/sky-enet --strip-components=1 \
+     package/enet package/package.json package/LICENSE
+   rm -f /tmp/sky-enet.tgz
+
+   cmake -S src/main/native -B target/native -DCMAKE_BUILD_TYPE=Release -DSKY_ENET_MODULE="$PWD/target/sky-enet"
+   cmake --build target/native --parallel
    ```
 
-   也可使用工作区本地启动脚本一键拉起 `LaServer` 与 `LaRoom`：
+   编译成功后将在 `target/native/` 下生成 `liblaroom_skyenet.so`。
 
-   ```bash
-   ../scripts/start-local.sh start
-   ```
+   > 若需验证 JNI 互通测试，可执行：
+   > ```bash
+   > mvn -Dtest=SkyEnetInteropIT "-Dlaroom.skyEnetModule=$PWD/target/sky-enet" \
+   >     "-DargLine=-Xcheck:jni -Djava.library.path='$PWD/target/native'" verify
+   > ```
+
+### 3. 启动服务
+
+```bash
+ROOM_HOST=0.0.0.0 ROOM_PORT=25565 ROOM_READY_PORT=8081 \
+  java --enable-native-access=ALL-UNNAMED "-Djava.library.path=$PWD/target/native" \
+  -jar target/laroom-0.1.0-SNAPSHOT.jar
+```
+
+如需后台运行：
+
+```bash
+ROOM_HOST=0.0.0.0 ROOM_PORT=25565 ROOM_READY_PORT=8081 \
+  nohup java --enable-native-access=ALL-UNNAMED "-Djava.library.path=$PWD/target/native" \
+  -jar target/laroom-0.1.0-SNAPSHOT.jar > laroom.log 2>&1 &
+```
+
+检查就绪探针（绑定 UDP 并进入房间循环前返回 `503`，就绪后返回 `204`）：
+
+```bash
+curl -i http://127.0.0.1:8081/readyz
+```
 
 > 说明：`ROOM_HOST` 与 `ROOM_PORT` 默认分别为 `0.0.0.0` 和 `25565`。单房间最多接受 32 个连接和 8 个玩家，未成功入房的连接 6 秒后断开；同一玩家 UUID 的现有会话离开后才允许重新入房。
 
-### 3. 单玩家跨房间流转
+### 4. 单玩家跨房间流转
 
 先启动目标 `LaRoom` 实例，源实例启动时配置 `ROOM_MOVE_TARGET=<目标IP>:<目标端口>` 和 `ROOM_MOVE_CONTROL_PORT=18085`，随后在源主机触发流转（仅监听回环地址）：
 
