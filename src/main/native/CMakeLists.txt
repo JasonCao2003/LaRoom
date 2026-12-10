@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.20)
+project(laroom_skyenet LANGUAGES C)
+
+set(SKY_ENET_MODULE "" CACHE PATH "Installed sky-enet 0.1.5 package directory")
+if(NOT EXISTS "${SKY_ENET_MODULE}/package.json" OR NOT EXISTS "${SKY_ENET_MODULE}/enet/CMakeLists.txt")
+    message(FATAL_ERROR "Set SKY_ENET_MODULE to the installed sky-enet package directory")
+endif()
+file(READ "${SKY_ENET_MODULE}/package.json" SKY_ENET_PACKAGE)
+string(JSON SKY_ENET_NAME GET "${SKY_ENET_PACKAGE}" name)
+string(JSON SKY_ENET_VERSION GET "${SKY_ENET_PACKAGE}" version)
+if(NOT SKY_ENET_NAME STREQUAL "sky-enet" OR NOT SKY_ENET_VERSION STREQUAL "0.1.5")
+    message(FATAL_ERROR "LaRoom requires sky-enet 0.1.5")
+endif()
+
+find_package(JNI REQUIRED)
+set(BUILD_SHARED_LIBS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+add_subdirectory("${SKY_ENET_MODULE}/enet" enet EXCLUDE_FROM_ALL)
+
+add_library(laroom_skyenet SHARED sky_enet_jni.c)
+target_compile_features(laroom_skyenet PRIVATE c_std_99)
+target_include_directories(laroom_skyenet PRIVATE ${JNI_INCLUDE_DIRS} "${SKY_ENET_MODULE}/enet/include")
+target_link_libraries(laroom_skyenet PRIVATE enet)

@@ -33,9 +33,9 @@
 
 ## 2. 封装 SkyENet 传输
 
-- [ ] 在 `transport/SkyEnetTransport.java` 定义 `poll(int timeoutMillis)`、`send(int peerId, int channelId, byte[] payload, boolean reliable)` 和 `close()`。事件类型覆盖连接、接收和断开，接收事件保留频道和原始字节。
-- [ ] 在 `src/main/native/` 用 CMake 构建 JNI 共享库，使用与锁文件相符的 SkyENet 源码，保存来源及版本。对照 Node.js 配置启用校验和，区分 UDP 绑定失败和原生库加载失败。
-- [ ] 在 `SkyEnetInteropIT` 用现有 JS 客户端工具或测试探针验证握手、可靠及不可靠发送、频道编号、断开回收。再覆盖端口占用和服务关闭后重新绑定。真实互通测试需加载实际构建的共享库。
+- [x] 在 `transport/SkyEnetTransport.java` 定义 `poll(int timeoutMillis)`、`send(int peerId, int channelId, byte[] payload, boolean reliable)` 和 `close()`。事件类型覆盖连接、接收和断开，接收事件保留频道和原始字节。
+- [x] 在 `src/main/native/` 用 CMake 构建 JNI 共享库，使用与锁文件相符的 SkyENet 源码，保存来源及版本。对照 Node.js 配置启用校验和，区分 UDP 绑定失败和原生库加载失败。
+- [x] 在 `SkyEnetInteropIT` 用现有 JS 客户端工具或测试探针验证握手、可靠及不可靠发送、频道编号、断开回收。再覆盖端口占用和服务关闭后重新绑定。已在 Linux x86_64 的 JDK 21 容器加载实际构建的共享库，通过两个互通测试。构建和复验命令见 [README](../../../README.md)。
 
 ## 3. 迁移首期协议与单房间会话
 
