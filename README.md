@@ -45,3 +45,14 @@ CMake 检查依赖包是 `sky-enet@0.1.5`，并构建 `target/native/liblaroom_s
 
 - [迁移设计](docs/superpowers/specs/2026-12-10-laroom-design.md)
 - [迁移计划与验收步骤](docs/superpowers/plans/2026-12-10-room-service-migration.md)
+
+## Docker 部署（纯 Java，无 Node.js）
+
+多阶段 [Dockerfile](Dockerfile) 在构建阶段拉取并校验 `sky-enet@0.1.5` C 源码（SHA-512），编译 `liblaroom_skyenet.so` 与 `laroom.jar`，运行阶段仅包含 `eclipse-temurin:21-jre-noble`、JAR 与 JNI 库（非 root 用户 `10001:10001`）。
+
+```bash
+docker build -t laroom:0.1.0 .
+docker run -d --name laroom -p 25565:25565/udp laroom:0.1.0
+```
+
+容器通过 `ROOM_READY_PORT`（默认 `8081`）在回环地址提供 `/readyz` 就绪探针（未就绪返回 `503`，UDP 绑定并进入房间循环后返回 `204`）。

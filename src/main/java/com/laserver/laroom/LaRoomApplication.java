@@ -1,5 +1,6 @@
 package com.laserver.laroom;
 
+import com.laserver.laroom.deployment.Readiness;
 import com.laserver.laroom.protocol.PacketCodec;
 import com.laserver.laroom.session.MoveControl;
 import com.laserver.laroom.session.RoomLoop;
@@ -27,10 +28,14 @@ public final class LaRoomApplication {
 
         AtomicBoolean stopping = new AtomicBoolean();
         CountDownLatch stopped = new CountDownLatch(1);
-        try (var transport = SkyEnetTransport.open(address, port, 32, 2, MAX_PACKET_BYTES);
+        try (var readiness = startReadiness();
+             var transport = SkyEnetTransport.open(address, port, 32, 2, MAX_PACKET_BYTES);
              var moves = startMoveControl()) {
             Thread shutdown = new Thread(() -> {
                 stopping.set(true);
+                if (readiness != null) {
+                    readiness.setReady(false);
+                }
                 try {
                     stopped.await(2, TimeUnit.SECONDS);
                 } catch (InterruptedException interrupted) {
@@ -56,6 +61,14 @@ public final class LaRoomApplication {
                 }
             };
             RoomLoop room = new RoomLoop(new PacketCodec(MAX_PACKET_BYTES), output, System::nanoTime, 8);
+            if (readiness != null) {
+                room.tick();
+                var firstEvent = transport.poll(0);
+                if (firstEvent != null) {
+                    room.accept(firstEvent);
+                }
+                readiness.setReady(!stopping.get());
+            }
             System.out.printf("LaRoom listening on %s:%d/UDP%n", address.getHostAddress(), transport.localPort());
             while (!stopping.get()) {
                 room.tick();
@@ -70,6 +83,11 @@ public final class LaRoomApplication {
         } finally {
             stopped.countDown();
         }
+    }
+
+    private static Readiness startReadiness() throws IOException {
+        String port = System.getenv("ROOM_READY_PORT");
+        return port == null ? null : new Readiness(Integer.parseInt(port));
     }
 
     private static MoveControl startMoveControl() throws IOException {
