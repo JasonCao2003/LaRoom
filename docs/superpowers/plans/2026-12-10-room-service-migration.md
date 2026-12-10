@@ -49,7 +49,7 @@
 
 - [x] 将快照、ACK、关卡消息及状态广播放在 `protocol/snapshot/` 和 `session/`。用基线样本及两会话测试校验目标关卡收到的状态、离开关卡后的停止转发和自然过图后的名册刷新。
 - [x] 逐项核对 Node.js 的 `GameMessageService` 和 `MoveService`，补齐 RPC、音乐、关卡权威等已确认使用的消息和跨房间流程。测试取消迁移、迁移超时和目标不可达后的原房间状态。
-- [ ] 完成两台 Android 设备对端画面中的移动同步和自然过图会合验收。单台 Android 已通过自然过图、跨房加入及目标未监听时的取消。
+- [x] 双设备 Android 实机已通过对端移动同步和自然过图后会合。单台 Android 已通过跨房加入及目标未监听时的取消。
 
 [Java 联机同步验收](../../verification/java-synchronization.md)记录了验证结果。
 
