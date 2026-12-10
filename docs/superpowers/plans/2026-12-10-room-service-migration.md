@@ -27,7 +27,8 @@
 
 - [x] 运行现有服务的 `npm ci && npm test`，记录 Git SHA、依赖锁定版本和通过的用例。
 - [x] 在隔离测试环境启动 Node.js UDP 服务。让 Java API 通过 `room_config.json` 的 `ip_host` 和 `realtime_port` 下发手机可达的地址，并检查 `/account/find_previous_or_empty` 的 `uri`。
-- [ ] 记录两个独立测试会话在 `0.13.4.170388` 上的握手、入房、同图移动、过图、离房与重连结果。以收到的 JoinGame 为准确认 build、协议版本、频道和可靠标记；HTTP User-Agent 仅用于标记实机型号与版本。
+- [x] 记录两个独立测试会话在 `0.13.4.170388` 上的握手、入房、同图移动、过图、离房与重新入房结果。用户确认移动同步及过图后会合均正常。
+- [ ] 对照 JoinGame 及传输层记录补齐数值协议版本、频道和可靠标记。现有证据包括 HTTP User-Agent 的 build 和 JoinGame 匹配的 `sky0134` 协议。
 - [ ] 将可复现步骤放入 `docs/verification/baseline.md`，将最小协议样本放入 `src/test/resources/fixtures/`。记录基线失败项和触发条件，供两套实现逐项比对。
 
 ## 2. 封装 SkyENet 传输
