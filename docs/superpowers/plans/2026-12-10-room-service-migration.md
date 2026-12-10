@@ -39,9 +39,11 @@
 
 ## 3. 迁移首期协议与单房间会话
 
-- [ ] 在 `protocol/PacketCodec.java` 定义 `decode(byte[] frame)` 和 `encode(Packet packet, VersionProfile profile)`。优先迁移基线实际命中的帧格式、JoinGame、EnterGame 和时钟消息，以 Node.js 样本断言编码字节和解码字段。
-- [ ] 在 `session/RoomLoop.java` 用单事件循环管理 peer、玩家、关卡和 tick。按基线迁移初始名册、加入／离开通知、超时和重连，并将收发与协议处理分开。
-- [ ] 在 `RoomLoopTest` 覆盖首位加入、第二位加入、重复 Join、离开、超时回收和重连。在 `PacketCodecTest` 覆盖截断包、超限包和未知版本，验证拒绝后其他会话仍能继续。
+- [x] 在 `protocol/PacketCodec.java` 定义 `decode(byte[] frame)` 和 `encode(Packet packet, VersionProfile profile)`。优先迁移基线实际命中的帧格式、JoinGame、EnterGame 和时钟消息，以 Node.js 样本断言编码字节和解码字段。
+- [x] 在 `session/RoomLoop.java` 用单事件循环管理 peer、玩家、关卡和 tick。按基线迁移初始名册、加入／离开通知、超时和重连，并将收发与协议处理分开。
+- [x] 在 `RoomLoopTest` 覆盖首位加入、第二位加入、重复 Join、离开、超时回收和重连。在 `PacketCodecTest` 覆盖截断包、超限包和未知版本，验证拒绝后其他会话仍能继续。
+
+已在 Java 21 验证单元测试。另用两个 Node.js SkyENet 测试客户端连接独立的 Java JAR 实例，验证入房、名册刷新、时钟应答和离房通知。Android 实机状态同步和过图验收见阶段 4。
 
 ## 4. 迁移玩家同步、过图和房间流转
 

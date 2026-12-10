@@ -2,26 +2,18 @@
 
 LaServer 的 Java 实时房间服务。LaServer 下发房间地址，LaRoom 将通过 SkyENet 处理连接、会话和实时状态同步。
 
-项目采用 Java 21 / Maven，已实现 SkyENet 的 IPv4 JNI 传输层。启动入口仍只打印骨架信息后退出，房间会话会在后续阶段接入。
+项目采用 Java 21 / Maven，已实现 SkyENet 的 IPv4 JNI 传输和 `0.13.4.170388` 的单房间会话。当前处理 JoinGame、EnterGame 名册、NetTimePing/Pong 和离房通知。
 
-## 构建和检查入口
+## 构建和运行
 
-使用 JDK 21 和 Maven 3.9，在仓库根目录执行
-
-```bash
-mvn verify
-java -jar target/laroom-0.1.0-SNAPSHOT.jar
-```
-
-也可以使用 Docker。容器以当前用户身份生成构建产物。
+使用 JDK 21 和 Maven 3.9，在仓库根目录执行 `mvn verify`。构建下文的 JNI 库后，在独立测试端口启动房间服务。
 
 ```bash
-docker run --rm --user "$(id -u):$(id -g)" -v "$(pwd):/workspace" -w /workspace \
-  --entrypoint mvn maven:3.9-eclipse-temurin-21 -B -Dmaven.repo.local=/tmp/maven-repo verify
-java -jar target/laroom-0.1.0-SNAPSHOT.jar
+ROOM_HOST=127.0.0.1 ROOM_PORT=25567 \
+  java "-Djava.library.path=$PWD/target/native" -jar target/laroom-0.1.0-SNAPSHOT.jar
 ```
 
-预期输出为 `LaRoom scaffold (UDP service pending)`。
+`ROOM_HOST` 和 `ROOM_PORT` 默认分别为 `0.0.0.0` 和 `25565`。示例端口只对本机开放。局域网测试时需绑定可达的 IPv4 地址，并让测试 API 下发对应的 UDP 地址。服务最多接受 32 个连接和 8 个玩家，未成功入房的连接 6 秒后发起断开。同一玩家 UUID 的现有会话离开后才允许重新入房。玩家快照、状态转发和自然过图将在下一阶段迁移。
 
 ## 构建并验证 SkyENet JNI
 
