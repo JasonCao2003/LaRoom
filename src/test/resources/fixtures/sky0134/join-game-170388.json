@@ -1,0 +1,18 @@
+{
+  "source": "Android 0.3.11, Node.js baseline, 2026-12-10",
+  "construction": "Start with a zero-filled frame and apply the byte ranges below at zero-based offsets. Only public protocol fields from the capture are retained.",
+  "frameLength": 1929,
+  "byteRanges": [
+    { "offset": 0, "hex": "0300" },
+    { "offset": 84, "hex": "1c011e0294990200" },
+    { "offset": 105, "hex": "c49d2ab9" }
+  ],
+  "expected": {
+    "packetName": "JoinGamePacket",
+    "layout": "tolerant-join",
+    "serverVersion": 284,
+    "clientVersion": 542,
+    "build": 170388,
+    "levelId": 3106577860
+  }
+}

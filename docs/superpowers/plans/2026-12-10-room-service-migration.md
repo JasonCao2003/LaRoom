@@ -23,13 +23,13 @@
 
 ## 1. 建立 Node.js 实机基线
 
-[验证记录](../../verification/baseline.md)包含已完成的环境与探针验证，以及实机待验项。
+[验证记录](../../verification/baseline.md)包含环境、双设备验收、传输协议证据和脱敏样本。
 
 - [x] 运行现有服务的 `npm ci && npm test`，记录 Git SHA、依赖锁定版本和通过的用例。
 - [x] 在隔离测试环境启动 Node.js UDP 服务。让 Java API 通过 `room_config.json` 的 `ip_host` 和 `realtime_port` 下发手机可达的地址，并检查 `/account/find_previous_or_empty` 的 `uri`。
 - [x] 记录两个独立测试会话在 `0.13.4.170388` 上的握手、入房、同图移动、过图、离房与重新入房结果。用户确认移动同步及过图后会合均正常。
-- [ ] 对照 JoinGame 及传输层记录补齐数值协议版本、频道和可靠标记。现有证据包括 HTTP User-Agent 的 build 和 JoinGame 匹配的 `sky0134` 协议。
-- [ ] 将可复现步骤放入 `docs/verification/baseline.md`，将最小协议样本放入 `src/test/resources/fixtures/`。记录基线失败项和触发条件，供两套实现逐项比对。
+- [x] 对照 `0.3.11` 实机 JoinGame 与 UDP 传输记录，确认版本三元组 `284/542/170388`，以及 JoinGame 使用频道 `0` 的可靠分片。
+- [x] 将复现步骤和观测边界放入 `docs/verification/baseline.md`，将最小脱敏 JoinGame 样本放入 `src/test/resources/fixtures/` 并用 Node.js 编解码器验证。
 
 ## 2. 封装 SkyENet 传输
 
