@@ -1,0 +1,75 @@
+name: Release LaRoom
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux-x64:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout LaRoom
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Install native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake curl
+
+      - name: Build and test Java module
+        run: mvn -B -ntp verify
+
+      - name: Fetch SkyENet 0.1.5 and build JNI library
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://registry.npmjs.org/sky-enet/-/sky-enet-0.1.5.tgz -o /tmp/sky-enet.tgz
+          echo '849129614d2681b48a954b17448583271639ee75c93905a73753b85789719f1b65856c2a250979d5fd932087c63c5cdf2a0c5a145fe1a76217a88c9a4af81bdf  /tmp/sky-enet.tgz' | sha512sum --check
+          mkdir -p target/sky-enet
+          tar -xzf /tmp/sky-enet.tgz -C target/sky-enet --strip-components=1 \
+            package/enet package/package.json package/LICENSE
+          rm -f /tmp/sky-enet.tgz
+          cmake -S src/main/native -B target/native -DCMAKE_BUILD_TYPE=Release -DSKY_ENET_MODULE="$PWD/target/sky-enet"
+          cmake --build target/native --parallel
+
+      - name: Package release tarball
+        run: |
+          mkdir -p dist/laroom/native dist/laroom/licenses
+          cp target/laroom-0.1.0-SNAPSHOT.jar dist/laroom/laroom.jar
+          cp target/native/liblaroom_skyenet.so dist/laroom/native/
+          cp target/sky-enet/LICENSE dist/laroom/licenses/sky-enet.txt
+          cp target/sky-enet/enet/LICENSE dist/laroom/licenses/enet.txt
+          cat > dist/laroom/start-laroom.sh <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          DIR="$(cd "$(dirname "$0")" && pwd)"
+          export ROOM_HOST="${ROOM_HOST:-0.0.0.0}"
+          export ROOM_PORT="${ROOM_PORT:-25565}"
+          export ROOM_READY_PORT="${ROOM_READY_PORT:-8081}"
+          exec java --enable-native-access=ALL-UNNAMED "-Djava.library.path=$DIR/native" -jar "$DIR/laroom.jar"
+          EOF
+          chmod +x dist/laroom/start-laroom.sh
+          tar -C dist -czf laroom-linux-x64.tar.gz laroom
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: laroom-linux-x64
+          path: laroom-linux-x64.tar.gz
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: laroom-linux-x64.tar.gz

@@ -20,7 +20,21 @@
 
 `LaRoom` 需与主业务服务端 [LaServer](https://github.com/JasonCao2003/LaServer) 配合使用：由 `LaServer` 的 `data/config/room_config.json` 下发 `LaRoom` 所在主机的局域网/公网 IP（`ip_host`）与 UDP 端口（`realtime_port`，默认 `25565`）。
 
-### 1. 创建编译与运行环境（Ubuntu / Fedora）
+> 提示：如果使用 [LaServer Releases](https://github.com/JasonCao2003/LaServer/releases) 提供的 `LaServer-AllInOne-linux-x64.tar.gz` 预编译整合包，里面已内置编译好的 `LaRoom` 与 `liblaroom_skyenet.so`，无需单独部署。
+
+### 方式一：下载预编译包（免编译）
+
+仅需安装 Java 21（Ubuntu：`sudo apt install -y openjdk-21-jre-headless`；Fedora：`sudo dnf install -y java-21-openjdk-headless`），从 [GitHub Releases](https://github.com/JasonCao2003/LaRoom/releases) 下载 `laroom-linux-x64.tar.gz` 并解压启动：
+
+```bash
+tar -xzf laroom-linux-x64.tar.gz
+cd laroom
+./start-laroom.sh
+```
+
+### 方式二：从源码编译部署
+
+#### 1. 创建编译与运行环境（Ubuntu / Fedora）
 
 #### Ubuntu / Debian
 
