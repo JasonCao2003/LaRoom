@@ -2,7 +2,7 @@
 
 LaServer 的 Java 实时房间服务。LaServer 下发房间地址，LaRoom 将通过 SkyENet 处理连接、会话和实时状态同步。
 
-项目采用 Java 21 / Maven，已实现 SkyENet 的 IPv4 JNI 传输和 `0.13.4.170388` 的单房间会话。当前处理 JoinGame、EnterGame 名册、NetTimePing/Pong 和离房通知。
+项目采用 Java 21 / Maven，已实现 SkyENet 的 IPv4 JNI 传输和 `0.13.4.170388` 的单房间会话。当前处理入房名册、时钟、玩家与关卡快照、同关卡消息、自然过图及单玩家房间流转。
 
 ## 构建和运行
 
@@ -13,7 +13,17 @@ ROOM_HOST=127.0.0.1 ROOM_PORT=25567 \
   java "-Djava.library.path=$PWD/target/native" -jar target/laroom-0.1.0-SNAPSHOT.jar
 ```
 
-`ROOM_HOST` 和 `ROOM_PORT` 默认分别为 `0.0.0.0` 和 `25565`。示例端口只对本机开放。局域网测试时需绑定可达的 IPv4 地址，并让测试 API 下发对应的 UDP 地址。服务最多接受 32 个连接和 8 个玩家，未成功入房的连接 6 秒后发起断开。同一玩家 UUID 的现有会话离开后才允许重新入房。玩家快照、状态转发和自然过图将在下一阶段迁移。
+`ROOM_HOST` 和 `ROOM_PORT` 默认分别为 `0.0.0.0` 和 `25565`。示例端口只对本机开放。局域网测试时需绑定可达的 IPv4 地址，并让测试 API 下发对应的 UDP 地址。服务最多接受 32 个连接和 8 个玩家，未成功入房的连接 6 秒后发起断开。同一玩家 UUID 的现有会话离开后才允许重新入房。
+
+## 触发单玩家房间流转
+
+先运行目标 LaRoom 实例。源实例启动时设置 `ROOM_MOVE_TARGET=192.168.1.99:25568` 和 `ROOM_MOVE_CONTROL_PORT=18085`，然后在源主机执行
+
+```bash
+curl -X POST -H 'X-LaRoom-Control: move' 'http://127.0.0.1:18085/move?playerId=1'
+```
+
+操作端口只监听回环地址，`playerId` 使用源实例日志中的房间玩家编号。HTTP 202 表示已排队。切换请求保留源连接供客户端建立目标连接，拒绝、取消或等待 10 秒超时会结束这次迁移尝试。
 
 ## 构建并验证 SkyENet JNI
 

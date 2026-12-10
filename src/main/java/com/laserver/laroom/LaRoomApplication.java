@@ -1,11 +1,13 @@
 package com.laserver.laroom;
 
 import com.laserver.laroom.protocol.PacketCodec;
+import com.laserver.laroom.session.MoveControl;
 import com.laserver.laroom.session.RoomLoop;
 import com.laserver.laroom.transport.SkyEnetTransport;
 import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -25,7 +27,8 @@ public final class LaRoomApplication {
 
         AtomicBoolean stopping = new AtomicBoolean();
         CountDownLatch stopped = new CountDownLatch(1);
-        try (var transport = SkyEnetTransport.open(address, port, 32, 2, MAX_PACKET_BYTES)) {
+        try (var transport = SkyEnetTransport.open(address, port, 32, 2, MAX_PACKET_BYTES);
+             var moves = startMoveControl()) {
             Thread shutdown = new Thread(() -> {
                 stopping.set(true);
                 try {
@@ -43,6 +46,11 @@ public final class LaRoomApplication {
                 }
 
                 @Override
+                public void sendReliable(int peerId, byte[] frame) throws IOException {
+                    transport.send(peerId, 0, frame, true);
+                }
+
+                @Override
                 public void disconnect(int peerId) {
                     transport.disconnect(peerId, 0);
                 }
@@ -51,6 +59,9 @@ public final class LaRoomApplication {
             System.out.printf("LaRoom listening on %s:%d/UDP%n", address.getHostAddress(), transport.localPort());
             while (!stopping.get()) {
                 room.tick();
+                if (moves != null) {
+                    moves.drain(room);
+                }
                 var event = transport.poll(25);
                 if (event != null) {
                     room.accept(event);
@@ -59,5 +70,19 @@ public final class LaRoomApplication {
         } finally {
             stopped.countDown();
         }
+    }
+
+    private static MoveControl startMoveControl() throws IOException {
+        String controlPort = System.getenv("ROOM_MOVE_CONTROL_PORT");
+        if (controlPort == null) {
+            return null;
+        }
+        String target = System.getenv().getOrDefault("ROOM_MOVE_TARGET", "");
+        String[] parts = target.split(":", -1);
+        if (parts.length != 2) {
+            throw new IllegalArgumentException("ROOM_MOVE_TARGET must be an IPv4 address and UDP port");
+        }
+        var address = new InetSocketAddress(InetAddress.getByName(parts[0]), Integer.parseInt(parts[1]));
+        return new MoveControl(Integer.parseInt(controlPort), address);
     }
 }

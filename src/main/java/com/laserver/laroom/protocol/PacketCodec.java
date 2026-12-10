@@ -3,6 +3,7 @@ package com.laserver.laroom.protocol;
 import com.laserver.laroom.protocol.Packet.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -39,9 +40,19 @@ public final class PacketCodec {
                 yield new Deferred();  // ENet reports when the connection actually closes.
             }
             case 3 -> decodeJoin(bytes);
+            case 4 -> decodeLevel(bytes);
+            case 10 -> new MoveResult(firstBodyByte(bytes));
+            case 11 -> new CancelMove(firstBodyByte(bytes));
             case 12 -> {
                 requireBodyLength(bytes, Short.BYTES);
                 yield new TimePing(Short.toUnsignedInt(bytes.getShort(CLIENT_HEADER_BYTES)));
+            }
+            case 14 -> {
+                // Server GameMsg uses a three-byte header, one byte longer than the client header.
+                if (frame.length == maxPacketBytes) {
+                    throw malformed("GameMsg exceeds server relay frame limit");
+                }
+                yield decodeGameMessage(frame);
             }
             default -> {
                 if (id > LAST_KNOWN_PACKET_ID) {
@@ -57,6 +68,43 @@ public final class PacketCodec {
         if (actual < expected || actual > expected + MAX_TRAILING_BYTES) {
             throw malformed("Invalid client packet body length");
         }
+    }
+
+    private static LevelUpdate decodeLevel(ByteBuffer bytes) {
+        if (bytes.limit() < 84 || bytes.limit() > 93) {
+            throw malformed("Invalid LevelUpdate length");
+        }
+        long level = Integer.toUnsignedLong(bytes.getInt(16));
+        if (level == 0 || level == 0xffff_ffffL) {
+            throw malformed("Invalid LevelUpdate level");
+        }
+        return new LevelUpdate(Byte.toUnsignedInt(bytes.get(2)), level, Short.toUnsignedInt(bytes.getShort(7)));
+    }
+
+    private static int firstBodyByte(ByteBuffer bytes) {
+        if (bytes.limit() <= CLIENT_HEADER_BYTES) {
+            throw malformed("Missing packet body");
+        }
+        return Byte.toUnsignedInt(bytes.get(CLIENT_HEADER_BYTES));
+    }
+
+    private static GameMessage decodeGameMessage(byte[] frame) {
+        if (frame.length < 5) {
+            throw malformed("Truncated GameMsg header");
+        }
+        int type = Byte.toUnsignedInt(frame[2]);
+        int required = switch (type) {
+            case GameMessage.RPC -> 1;
+            case GameMessage.PLAYER_STATE, GameMessage.ELECT, GameMessage.REVOKE_ACK, GameMessage.LEVEL_STATE -> 3;
+            case GameMessage.ACK -> 2;
+            case GameMessage.HEARTBEAT -> 8;
+            default -> 0;
+        };
+        if (frame.length - 5 < required) {
+            throw malformed("Truncated GameMsg body");
+        }
+        return new GameMessage(type, Byte.toUnsignedInt(frame[3]), Byte.toUnsignedInt(frame[4]),
+                Arrays.copyOfRange(frame, 5, frame.length));
     }
 
     private static JoinGame decodeJoin(ByteBuffer bytes) {
@@ -99,6 +147,12 @@ public final class PacketCodec {
             case TimePong pong -> serverFrame(13, 18).putShort((short) pong.requestId())
                     .putDouble(pong.receivedAt()).putDouble(pong.sentAt()).array();
             case PlayerLeft left -> serverFrame(7, 2).put((byte) left.netId()).put((byte) 0).array();
+            case PlayerChangedLevel change -> serverFrame(8, 5).put((byte) change.netId())
+                    .putInt((int) change.levelId()).array();
+            case GameMessage msg -> serverFrame(14, 3 + msg.body().length).put((byte) msg.type())
+                    .put((byte) msg.generation()).put((byte) msg.source()).put(msg.body()).array();
+            case CancelMove cancel -> serverFrame(11, 1).put((byte) cancel.reason()).array();
+            case MoveGame move -> encodeMove(move);
             default -> throw new IllegalArgumentException("Packet has no server encoder");
         };
     }
@@ -117,6 +171,15 @@ public final class PacketCodec {
             frame.putInt((int) player.levelId());
         }
         return frame.array();
+    }
+
+    private byte[] encodeMove(MoveGame move) {
+        // The 170388 client reads signature, IPv4, UDP port, nonce and a u32 count
+        // of *other* players. A solo move uses zero others and has no split byte.
+        ByteBuffer frame = serverFrame(9, 50);
+        frame.position(SERVER_HEADER_BYTES + 32);
+        return frame.put(move.target().getAddress().getAddress()).putShort((short) move.target().getPort())
+                .putLong(move.nonce()).putInt(0).array();
     }
 
     private ByteBuffer serverFrame(int id, int bodyBytes) {
